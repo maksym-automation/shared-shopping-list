@@ -28,52 +28,7 @@ On a wide screen the basket and the list sit side by side:
 
 ## How it is built
 
-```mermaid
-flowchart LR
-  subgraph Phone
-    UI[Screens] --> R[Rules<br/>merge, parsing, search]
-    UI --> S3[3D basket<br/>three.js]
-    UI --> L[(IndexedDB)]
-    SW[Service worker<br/>offline cache]
-  end
-  L -- changed fields only --> API[Python server]
-  API --> DB[(SQLite)]
-  API --> F[Photos on disk]
-```
-
-- **Front end**: plain JavaScript modules, no framework and no build step. The list and all actions work even if 3D does not start.
-- **Rules**: merging, parsing and search live in one file of pure functions. Their examples are stored as JSON, so a future native app can run the same cases.
-- **Server**: Python standard library and SQLite, no dependencies. One container with a read-only file system, no extra privileges and a 128 MB memory limit. It is reachable only over a private network.
-- **Photos**: the phone shrinks and re-encodes a photo before sending, which also removes the location tag.
-
-## Decisions
-
-- **Opinions belong to a package, not to a product.** "Milk" is neither good nor bad; one particular carton is. That is why ratings sit next to photos.
-- **The product id comes from its name.** Two phones without a connection create the same row, so there is nothing to merge later.
-- **Nothing is erased.** Removed items are only marked, and every action can be undone.
-- **Real sizes.** An egg, a cucumber and a carton of milk keep one scale. Sizes are never adjusted to fill the basket.
-
-## Problems worth telling about
-
-**The shelf that froze.** Scrolling the catalogue stuttered on phones while the server was idle. After each thumbnail the code released its material, three.js threw away the compiled shader, and the next tile built it again: 58 builds in three seconds.
-Materials now stay in memory, and a test fails if the same shader is compiled twice.
-
-**The iPhone that would not scroll.** All tests passed in Chrome, but on an iPhone nothing moved. WebKit applies a parent's touch restriction to everything inside it, including a list with its own scrolling.
-I changed the layout and added a test that swipes in the iPhone simulator, in Safari and in the installed app. It puts the finger on a picture and on a label separately, because one of them worked while the other did not.
-
-**One bad record that stopped the sync.** An emoji typed without a name produced an empty product id. The server rejected the whole request, and the phone kept sending it again and again.
-Such input no longer reaches the queue: everything stored for sending has to pass the same checks the server makes.
-
-**18 MB for one lemon.** All 3D models shared one cache version, so replacing a single model made every phone download the whole set. Each file now has its own version, and only the changed one is downloaded.
-
-## Testing
-
-Unit tests cover the rules and the server. End-to-end tests run in Chrome against the real server with a temporary database: lost connection, two people changing the same list, a photo taken offline, no WebGL, screens from 375 to 1280 px.
-Touch and scrolling are checked separately in the iPhone simulator.
-
-## Status
-
-A web app (PWA) on a home server, in early use. A native iPhone app may follow if the list proves itself in daily shopping.
+Plain JavaScript and three.js with no framework, a small Python server with SQLite. Changes and photos are stored on the phone first and sent when the connection returns. Photos are re-encoded before sending, which removes the location tag.
 
 ## Stack
 
@@ -83,4 +38,5 @@ JavaScript · three.js · Python · SQLite · Docker · PWA
 
 - Basket and part of the products: [Poly Haven](https://polyhaven.com/models), CC0.
 - Food models under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), resized and partly recoloured: [Loïc Norgeot](https://sketchfab.com/3d-models/lowpoly-fruits-vegetables-d3be8fed96eb48be88b47bbe8d2951e1), [vertexgrocer](https://sketchfab.com/vertexgrocer), [Meerschaum Digital](https://sketchfab.com/meerschaumdigital), [ScanWOW.com](https://sketchfab.com/scanwow), [Rainbow](https://sketchfab.com/encoded01), [xaqior](https://sketchfab.com/xaqior), [plaggy](https://sketchfab.com/plaggy).
+- The Norgeot set is built from scans by the authors listed on its model page.
 - 3D engine: [three.js](https://threejs.org/), MIT.
